@@ -1,0 +1,140 @@
+{
+ "task_id": "w_nut_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "One nut of any kit size (M24, M30, M36) into the tray, lying flat or standing on a flat.",
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "variants": [
+  {
+   "instructions": [
+    "Pick up the nut and place it in the tray.",
+    "Put the nut in the tray.",
+    "Move the nut to the tray.",
+    "Place the nut in the tray.",
+    "Pick up the nut and put it in the tray.",
+    "Drop the nut into the tray.",
+    "Set the nut down in the tray.",
+    "Carry the nut over to the tray."
+   ],
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.72,
+       -0.22
+      ],
+      "jitter": [
+       0.06,
+       0.06
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "on_edge": 3
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "tray"
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Pick up the nut and place it in the tray.",
+    "Put the nut in the tray.",
+    "Move the nut to the tray.",
+    "Place the nut in the tray.",
+    "Pick up the nut and put it in the tray.",
+    "Drop the nut into the tray.",
+    "Set the nut down in the tray.",
+    "Carry the nut over to the tray."
+   ],
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m30",
+     "spawn": {
+      "xy": [
+       0.72,
+       -0.22
+      ],
+      "jitter": [
+       0.06,
+       0.06
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "on_edge": 3
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "tray"
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Pick up the nut and place it in the tray.",
+    "Put the nut in the tray.",
+    "Move the nut to the tray.",
+    "Place the nut in the tray.",
+    "Pick up the nut and put it in the tray.",
+    "Drop the nut into the tray.",
+    "Set the nut down in the tray.",
+    "Carry the nut over to the tray."
+   ],
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m36",
+     "spawn": {
+      "xy": [
+       0.72,
+       -0.22
+      ],
+      "jitter": [
+       0.06,
+       0.06
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "on_edge": 3
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "tray"
+    }
+   ]
+  }
+ ]
+}

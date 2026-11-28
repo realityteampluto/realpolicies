@@ -1,0 +1,77 @@
+{
+ "task_id": "w_washer_tray_decoy",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "The M33 washer into the tray with a bolt on the table that must stay out of the tray.",
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "spawn_swap": true,
+ "instructions": [
+  "Pick up the washer and place it in the tray.",
+  "Put the washer in the tray.",
+  "Move the washer to the tray.",
+  "Place the washer in the tray.",
+  "Pick up the washer and put it in the tray.",
+  "Drop the washer into the tray.",
+  "Set the washer down in the tray.",
+  "Carry the washer over to the tray."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.045,
+     0.028
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.34
+    ],
+    "jitter": [
+     0.045,
+     0.028
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "bolt",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ]
+}

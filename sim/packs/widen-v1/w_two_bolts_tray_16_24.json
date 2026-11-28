@@ -1,0 +1,276 @@
+{
+ "task_id": "w_two_bolts_tray_16_24",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Two bolts of different sizes; the named one (by size) into the tray, the other stays out.",
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "variants": [
+  {
+   "instructions": [
+    "Put the smaller bolt in the tray.",
+    "Pick up the smaller bolt and place it in the tray.",
+    "Move the smaller bolt to the tray.",
+    "Place the smaller of the two bolts in the tray.",
+    "Put the shorter bolt in the tray.",
+    "Pick up the shorter bolt and place it in the tray.",
+    "Move the shorter bolt to the tray.",
+    "Place the shorter of the two bolts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "leaning": 3
+      }
+     }
+    },
+    {
+     "id": "large",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "small",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "large",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Put the smaller bolt in the tray.",
+    "Pick up the smaller bolt and place it in the tray.",
+    "Move the smaller bolt to the tray.",
+    "Place the smaller of the two bolts in the tray.",
+    "Put the shorter bolt in the tray.",
+    "Pick up the shorter bolt and place it in the tray.",
+    "Move the shorter bolt to the tray.",
+    "Place the shorter of the two bolts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "leaning": 3
+      }
+     }
+    },
+    {
+     "id": "large",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "small",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "large",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Put the larger bolt in the tray.",
+    "Pick up the larger bolt and place it in the tray.",
+    "Move the larger bolt to the tray.",
+    "Place the larger of the two bolts in the tray.",
+    "Put the longer bolt in the tray.",
+    "Pick up the longer bolt and place it in the tray.",
+    "Move the longer bolt to the tray.",
+    "Place the longer of the two bolts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "leaning": 3
+      }
+     }
+    },
+    {
+     "id": "large",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "large",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "small",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Put the larger bolt in the tray.",
+    "Pick up the larger bolt and place it in the tray.",
+    "Move the larger bolt to the tray.",
+    "Place the larger of the two bolts in the tray.",
+    "Put the longer bolt in the tray.",
+    "Pick up the longer bolt and place it in the tray.",
+    "Move the longer bolt to the tray.",
+    "Place the longer of the two bolts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30,
+      "pose": {
+       "lying": 7,
+       "leaning": 3
+      }
+     }
+    },
+    {
+     "id": "large",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "large",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "small",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  }
+ ]
+}

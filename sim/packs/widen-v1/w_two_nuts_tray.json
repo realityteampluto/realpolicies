@@ -1,0 +1,241 @@
+{
+ "task_id": "w_two_nuts_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Two nuts (M24 and M36); the named one (by size) into the tray, the other stays out. No clutter: small clutter would be the smallest nut-like part.",
+ "ordered": false,
+ "variants": [
+  {
+   "instructions": [
+    "Put the smaller nut in the tray.",
+    "Pick up the smaller nut and place it in the tray.",
+    "Move the smaller nut to the tray.",
+    "Place the smaller of the two nuts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    },
+    {
+     "id": "large",
+     "part": "nut_m36",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "small",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "large",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Put the smaller nut in the tray.",
+    "Pick up the smaller nut and place it in the tray.",
+    "Move the smaller nut to the tray.",
+    "Place the smaller of the two nuts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    },
+    {
+     "id": "large",
+     "part": "nut_m36",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "small",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "large",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Put the larger nut in the tray.",
+    "Pick up the larger nut and place it in the tray.",
+    "Move the larger nut to the tray.",
+    "Place the larger of the two nuts in the tray.",
+    "Put the bigger nut in the tray.",
+    "Pick up the bigger nut and place it in the tray.",
+    "Move the bigger nut to the tray.",
+    "Place the bigger of the two nuts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    },
+    {
+     "id": "large",
+     "part": "nut_m36",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "large",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "small",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  },
+  {
+   "instructions": [
+    "Put the larger nut in the tray.",
+    "Pick up the larger nut and place it in the tray.",
+    "Move the larger nut to the tray.",
+    "Place the larger of the two nuts in the tray.",
+    "Put the bigger nut in the tray.",
+    "Pick up the bigger nut and place it in the tray.",
+    "Move the bigger nut to the tray.",
+    "Place the bigger of the two nuts in the tray."
+   ],
+   "parts": [
+    {
+     "id": "small",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.34
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    },
+    {
+     "id": "large",
+     "part": "nut_m36",
+     "spawn": {
+      "xy": [
+       0.7,
+       -0.15
+      ],
+      "jitter": [
+       0.045,
+       0.028
+      ],
+      "yaw_deg": 0,
+      "yaw_jitter_deg": 30
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "large",
+     "seat": "tray"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "small",
+     "not_in": [
+      "tray"
+     ]
+    }
+   ]
+  }
+ ]
+}

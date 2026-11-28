@@ -10,7 +10,7 @@ Each 20 Hz step is recorded like w3joe/reality-check-dataset:
     action             [next measured joint positions, gripper command]
     observation.images.goal_{wrist,left,right}  the episode's goal views (same every frame)
     task               the engine's paraphrased instruction (--text engine, default) or the dataset's fixed prompt
-Only successes are kept: tray = engine success; nut = the nut seated (score >= 7.5 of bolt_and_nut_to_fixture),
+Only successes are kept: tray and pack tasks = engine success; nut = the nut seated (score >= 7.5 of bolt_and_nut_to_fixture),
 after which the episode is cut a short hold later.
 """
 from __future__ import annotations
@@ -56,9 +56,10 @@ def seeds(spec: str) -> list[int]:
     return out
 
 
-def run_episode(engine: str, policy: str, task_id: str, seed: int, kind: str, hold: int = 20):
+def run_episode(engine: str, policy: str, task_id: str, seed: int, kind: str, hold: int = 20, profile: str = "public"):
     """Returns (frames, outcome). frames: list of (images, state7, gripper_cmd)."""
-    r = post(f"{engine}/reset", {"task_id": task_id, "seed": seed, "camera_configuration": "three_view", "max_steps": 1200})
+    r = post(f"{engine}/reset", {"task_id": task_id, "seed": seed, "camera_configuration": "three_view", "max_steps": 1200,
+                                 "options": {"profile": profile}})
     eid, obs = r["episode_id"], r["observation"]
     goal = obs["goal"]
     goal_images = {v: decode(goal[v]) for v in ("wrist", "left", "right")}
@@ -80,7 +81,7 @@ def run_episode(engine: str, policy: str, task_id: str, seed: int, kind: str, ho
         if last.get("info", {}).get("protective_stop"):
             return frames, {"ok": False, "why": f"protective_stop {last['info']['protective_stop']}", "steps": step,
                             "goal_images": goal_images, "instruction": instruction}
-        done_now = bool(last.get("success")) if kind == "tray" else float(last.get("score") or 0) >= 7.5
+        done_now = float(last.get("score") or 0) >= 7.5 if kind == "nut" else bool(last.get("success"))
         if done_now and success_at is None:
             success_at = step
         if success_at is not None and step - success_at >= hold:
@@ -125,7 +126,9 @@ def write_preview(path: Path, frames, goal_images: dict, header: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
-    ap.add_argument("--kind", choices=sorted(KINDS), default="tray")
+    ap.add_argument("--kind", default="tray", help=f"{sorted(KINDS)} or any engine task id (e.g. from --task-packs); "
+                    "non-nut kinds keep engine successes")
+    ap.add_argument("--profile", default="public", help="engine variation profile: public, or eval (needs a pack with profiles/eval.json)")
     ap.add_argument("--seeds", default="0-3")
     ap.add_argument("--engine", default="http://127.0.0.1:8092")
     ap.add_argument("--policy", default="http://127.0.0.1:8080")
@@ -138,7 +141,9 @@ def main() -> None:
     a = ap.parse_args()
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-    task_id, prompt = KINDS[a.kind]
+    task_id, prompt = KINDS.get(a.kind, (a.kind, None))
+    if a.text == "dataset" and prompt is None:
+        ap.error(f"--text dataset has no fixed prompt for {a.kind}")
     root = a.out / a.kind
     if root.exists():
         shutil.rmtree(root)
@@ -155,7 +160,7 @@ def main() -> None:
     log = []
     for seed in seeds(a.seeds):
         t0 = time.time()
-        frames, res = run_episode(a.engine, a.policy, task_id, seed, a.kind)
+        frames, res = run_episode(a.engine, a.policy, task_id, seed, a.kind, profile=a.profile)
         goal_images, instruction = res.pop("goal_images"), res.pop("instruction")
         res.update(seed=seed, wall_s=round(time.time() - t0, 1), instruction=instruction)
         task_text = instruction if a.text == "engine" else prompt

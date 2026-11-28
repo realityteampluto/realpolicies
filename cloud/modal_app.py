@@ -448,7 +448,7 @@ GEN_HF_REPO = os.environ.get("RC_GEN_HF_REPO", "fulkast/rc-sim-demos")
 
 @app.function(image=eval_image, gpu=GEN_GPU, volumes={VOL: vol}, secrets=[hf_secret], timeout=3 * 3600,
               max_containers=int(os.environ.get("RC_GEN_MAX", "10")), single_use_containers=True)
-def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
+def gen_shard(name: str, kind: str, seeds: str, shard: int, profile: str = "public", packs: str = "") -> dict:
     import shutil
 
     vol.reload()
@@ -459,7 +459,8 @@ def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
     Path("/tmp/pw/config.json").write_text("{}")
     engine = None
     for gl in ("egl", "osmesa"):
-        engine = subprocess.Popen(["python", "-m", "rc_engine"], cwd="/tmp/engine",
+        engine = subprocess.Popen(["python", "-m", "rc_engine"] + (["--task-packs", f"/submission/{packs}"] if packs else []),
+                                  cwd="/tmp/engine",
                                   env={**os.environ, "MUJOCO_GL": gl, "PYOPENGL_PLATFORM": gl,
                                        "RC_ENGINE_HOST": "127.0.0.1", "RC_ENGINE_PORT": "8092"},
                                   stdout=open(logs / f"engine-{gl}.log", "w"), stderr=subprocess.STDOUT)
@@ -478,7 +479,7 @@ def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
     res = subprocess.run(["python", "/submission/scripts/gen_sim_demos.py", str(out), "--kind", kind, "--seeds", seeds,
                           "--engine", "http://127.0.0.1:8092", "--policy", "http://127.0.0.1:8080",
                           "--repo-id", f"local/{name}-{kind}-{shard:04d}", "--preview-dir", str(out / kind / "review"),
-                          "--shard", f"{name}/{kind}/shard-{shard:04d}"], capture_output=True, text=True)
+                          "--shard", f"{name}/{kind}/shard-{shard:04d}", "--profile", profile], capture_output=True, text=True)
     policy.kill(); engine.kill()
     lines = [l for l in res.stdout.splitlines() if l.startswith('{"ok"')]
     dst = Path(VOL) / "datasets" / name / kind / f"shard-{shard:04d}"
@@ -504,25 +505,30 @@ def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
         if up.returncode != 0:
             raise RuntimeError("HF upload failed:\n" + up.stderr[-3000:])
         hf_url = up.stdout.strip().splitlines()[-1]
-    return {"shard": shard, "seeds": seeds, "kept": sum(e["ok"] for e in episodes), "tried": len(episodes),
+    return {"kind": kind, "shard": shard, "seeds": seeds, "kept": sum(e["ok"] for e in episodes), "tried": len(episodes),
             "hf": hf_url, "error": "" if res.returncode == 0 else res.stderr[-1500:]}
 
 
 @app.local_entrypoint()
 def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count: int = 40, per_shard: int = 10,
-        first_shard: int = 0):
+        first_shard: int = 0, profile: str = "public", packs: str = ""):
     """Generate `count` seeds starting at `start` (skip practice seeds 0-3), `per_shard` seeds per container.
-    Shards are numbered from `first_shard`; set it when resuming a run so existing shards are not overwritten."""
+    Shards are numbered from `first_shard`; set it when resuming a run so existing shards are not overwritten.
+    `kind` may list several kinds (comma-separated; each gets the same seeds and its own shard folder).
+    `packs` is a task-pack directory in this repo (e.g. sim/packs/widen-v1) mounted into the engine;
+    `profile` the engine variation profile (public, or eval from the pack's profiles/eval.json)."""
     jobs = []
-    for i, s0 in enumerate(range(start, start + count, per_shard), start=first_shard):
-        s1 = min(start + count, s0 + per_shard) - 1
-        jobs.append((name, kind, f"{s0}-{s1}", i))
-    print(f"launching {len(jobs)} shards for {count} {kind} seeds on {'/'.join(GEN_GPU)} ...", flush=True)
+    kinds = [k for k in kind.split(",") if k]
+    for k in kinds:
+        for i, s0 in enumerate(range(start, start + count, per_shard), start=first_shard):
+            s1 = min(start + count, s0 + per_shard) - 1
+            jobs.append((name, k, f"{s0}-{s1}", i, profile, packs))
+    print(f"launching {len(jobs)} shards for {count} seeds x {kinds} ({profile}) on {'/'.join(GEN_GPU)} ...", flush=True)
     kept = tried = 0
     for r in gen_shard.starmap(jobs, return_exceptions=True):
         if isinstance(r, Exception):
             print(f"SHARD EXCEPTION {str(r)[:300]}", flush=True)
             continue
         kept += r["kept"]; tried += r["tried"]
-        print(f"SHARD {r['shard']:4d} seeds {r['seeds']}: kept {r['kept']}/{r['tried']} {r['error'][:200]}", flush=True)
-    print(f"TOTAL kept {kept}/{tried} -> {VOL}/datasets/{name}/{kind}/", flush=True)
+        print(f"SHARD {r.get('kind', '')} {r['shard']:4d} seeds {r['seeds']}: kept {r['kept']}/{r['tried']} {r['error'][:200]}", flush=True)
+    print(f"TOTAL kept {kept}/{tried} -> {VOL}/datasets/{name}/", flush=True)
