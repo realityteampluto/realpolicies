@@ -432,3 +432,89 @@ def evaluate_ext(name: str = "ext-pi05-v1sft", seeds: str = "0-3", tasks: str = 
         print(f"RESULT {t} seed {s}: {ep.get('score')} pts, success={ep.get('success')}, steps={ep.get('steps')}, "
               f"end={ep.get('end_reason')}, load={r.get('load_s')}s {r.get('error', '')[:200]}", flush=True)
     print(f"videos: modal volume get rc-experiments evals/{name} <dir>")
+
+
+# --------------------------------------------------------------------------- sim demo generation
+# Updated engine (protective stop on) + a scripted policy, both read from the volume, recorded by
+# scripts/gen_sim_demos.py (LeRobot v3, live + goal views, engine instruction). One shard per container.
+GEN_ENGINE = f"{VOL}/contestants-60b22ac/engine"
+GEN_POLICY = f"{VOL}/ext/teamblue-16f0bd8"
+GEN_GPU = os.environ.get("RC_GEN_GPU", "L4,A10G,T4,L40S").split(",")  # first free type wins (rendering only)
+
+
+GEN_HF_REPO = os.environ.get("RC_GEN_HF_REPO", "fulkast/rc-sim-demos")
+
+
+@app.function(image=eval_image, gpu=GEN_GPU, volumes={VOL: vol}, secrets=[hf_secret], timeout=3 * 3600,
+              max_containers=int(os.environ.get("RC_GEN_MAX", "10")))
+def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
+    import shutil
+
+    vol.reload()
+    logs = Path("/tmp/logs"); logs.mkdir(exist_ok=True)
+    shutil.copytree(GEN_ENGINE, "/tmp/engine")
+    shutil.copytree(GEN_POLICY, "/tmp/policy")
+    Path("/tmp/pw").mkdir(exist_ok=True)
+    Path("/tmp/pw/config.json").write_text("{}")
+    engine = None
+    for gl in ("egl", "osmesa"):
+        engine = subprocess.Popen(["python", "-m", "rc_engine"], cwd="/tmp/engine",
+                                  env={**os.environ, "MUJOCO_GL": gl, "PYOPENGL_PLATFORM": gl,
+                                       "RC_ENGINE_HOST": "127.0.0.1", "RC_ENGINE_PORT": "8092"},
+                                  stdout=open(logs / f"engine-{gl}.log", "w"), stderr=subprocess.STDOUT)
+        if _wait("http://127.0.0.1:8092/healthz", 180):
+            print(f"[gen] engine up with MUJOCO_GL={gl}", flush=True)
+            break
+        engine.kill()
+    else:
+        raise RuntimeError("engine failed:\n" + (logs / "engine-egl.log").read_text()[-3000:])
+    policy = subprocess.Popen(["python", "-m", "rc_sdk", "--manifest", "manifest.json"], cwd="/tmp/policy",
+                              env={**os.environ, "RC_WEIGHTS_DIR": "/tmp/pw", "PYTHONPATH": "/tmp/policy"},
+                              stdout=open(logs / "policy.log", "w"), stderr=subprocess.STDOUT)
+    if not _wait("http://127.0.0.1:8080/readyz", 600, ready=True):
+        raise RuntimeError("policy never ready:\n" + (logs / "policy.log").read_text()[-3000:])
+    out = Path("/tmp/out")
+    res = subprocess.run(["python", "/submission/scripts/gen_sim_demos.py", str(out), "--kind", kind, "--seeds", seeds,
+                          "--engine", "http://127.0.0.1:8092", "--policy", "http://127.0.0.1:8080",
+                          "--repo-id", f"local/{name}-{kind}-{shard:04d}", "--preview-dir", str(out / kind / "review"),
+                          "--shard", f"{name}/{kind}/shard-{shard:04d}"], capture_output=True, text=True)
+    policy.kill(); engine.kill()
+    lines = [l for l in res.stdout.splitlines() if l.startswith('{"ok"')]
+    dst = Path(VOL) / "datasets" / name / kind / f"shard-{shard:04d}"
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if (out / kind).exists():
+        shutil.copytree(out / kind, dst)
+    (dst.parent / f"shard-{shard:04d}.log").write_text(res.stdout[-20000:] + "\n--- stderr ---\n" + res.stderr[-20000:])
+    vol.commit()
+    episodes = [json.loads(l) for l in lines]
+    hf_url = ""
+    if (dst / "meta").exists():  # upload the shard (dataset + review videos + queue) to the HF dataset repo
+        from huggingface_hub import HfApi
+        api = HfApi()
+        api.create_repo(GEN_HF_REPO, repo_type="dataset", private=True, exist_ok=True)
+        info = api.upload_folder(repo_id=GEN_HF_REPO, repo_type="dataset", folder_path=str(dst),
+                                 path_in_repo=f"{name}/{kind}/shard-{shard:04d}",
+                                 commit_message=f"{name} {kind} shard {shard} seeds {seeds}")
+        hf_url = info.commit_url
+    return {"shard": shard, "seeds": seeds, "kept": sum(e["ok"] for e in episodes), "tried": len(episodes),
+            "hf": hf_url, "error": "" if res.returncode == 0 else res.stderr[-1500:]}
+
+
+@app.local_entrypoint()
+def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count: int = 40, per_shard: int = 10):
+    """Generate `count` seeds starting at `start` (skip practice seeds 0-3), `per_shard` seeds per container."""
+    jobs = []
+    for i, s0 in enumerate(range(start, start + count, per_shard)):
+        s1 = min(start + count, s0 + per_shard) - 1
+        jobs.append((name, kind, f"{s0}-{s1}", i))
+    print(f"launching {len(jobs)} shards for {count} {kind} seeds on {'/'.join(GEN_GPU)} ...", flush=True)
+    kept = tried = 0
+    for r in gen_shard.starmap(jobs, return_exceptions=True):
+        if isinstance(r, Exception):
+            print(f"SHARD EXCEPTION {str(r)[:300]}", flush=True)
+            continue
+        kept += r["kept"]; tried += r["tried"]
+        print(f"SHARD {r['shard']:4d} seeds {r['seeds']}: kept {r['kept']}/{r['tried']} {r['error'][:200]}", flush=True)
+    print(f"TOTAL kept {kept}/{tried} -> {VOL}/datasets/{name}/{kind}/", flush=True)

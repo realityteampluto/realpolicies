@@ -96,6 +96,32 @@ def run_episode(engine: str, policy: str, task_id: str, seed: int, kind: str, ho
                     "goal_images": goal_images, "instruction": instruction}
 
 
+def write_preview(path: Path, frames, goal_images: dict, header: str) -> None:
+    """Review video: live wrist/left/right on top, the episode's goal views below, 10 fps."""
+    import av
+    from PIL import ImageDraw
+    tw, th = 426, 240
+    goal_row = Image.new("RGB", (3 * tw, th))
+    for i, v in enumerate(("wrist", "left", "right")):
+        goal_row.paste(Image.fromarray(goal_images[v]).resize((tw, th)), (i * tw, 0))
+        ImageDraw.Draw(goal_row).text((i * tw + 6, 4), f"GOAL {v}", fill=(120, 220, 240))
+    c = av.open(str(path), "w")
+    s = c.add_stream("libx264", rate=10)
+    s.width, s.height, s.pix_fmt = 3 * tw, 2 * th + 28, "yuv420p"
+    s.options = {"crf": "28", "preset": "veryfast"}
+    for t in range(0, len(frames), 2):
+        canvas = Image.new("RGB", (3 * tw, 2 * th + 28), (16, 20, 24))
+        for i, v in enumerate(("wrist", "left", "right")):
+            canvas.paste(Image.fromarray(frames[t][0][v]).resize((tw, th)), (i * tw, 28))
+        canvas.paste(goal_row, (0, th + 28))
+        ImageDraw.Draw(canvas).text((8, 8), f"{header}   t={t / 20:5.2f}s", fill=(230, 235, 240))
+        for pk in s.encode(av.VideoFrame.from_ndarray(np.asarray(canvas), format="rgb24")):
+            c.mux(pk)
+    for pk in s.encode():
+        c.mux(pk)
+    c.close()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
@@ -104,6 +130,9 @@ def main() -> None:
     ap.add_argument("--engine", default="http://127.0.0.1:8092")
     ap.add_argument("--policy", default="http://127.0.0.1:8080")
     ap.add_argument("--repo-id", default="local/rc-sim-demos")
+    ap.add_argument("--preview-dir", type=Path, default=None,
+                    help="write a review video per kept episode + review/queue.jsonl for human/agent judging")
+    ap.add_argument("--shard", default="local")
     ap.add_argument("--text", choices=["engine", "dataset"], default="engine",
                     help="label with the engine's paraphrased instruction (default) or the real dataset's fixed prompt")
     a = ap.parse_args()
@@ -140,6 +169,16 @@ def main() -> None:
                               "observation.state": state, "action": action, "task": task_text})
             ds.save_episode()
             res["kept_frames"] = len(frames) - 1
+            if a.preview_dir:
+                ep_index = sum(r["ok"] for r in log)  # episodes already saved in this dataset
+                a.preview_dir.mkdir(parents=True, exist_ok=True)
+                vid = f"{a.kind}-ep{ep_index:04d}-seed{seed}.mp4"
+                write_preview(a.preview_dir / vid, frames, goal_images,
+                              f"{a.kind} seed {seed} ep {ep_index}: \"{instruction}\"")
+                with (a.preview_dir / "queue.jsonl").open("a") as f:
+                    f.write(json.dumps({"shard": a.shard, "kind": a.kind, "episode_index": ep_index, "seed": seed,
+                                        "instruction": instruction, "steps": res["steps"], "engine_score": res["score"],
+                                        "engine_success": True, "preview": vid, "status": "pending"}) + "\n")
         print(json.dumps(res), flush=True)
         log.append(res)
     ds.finalize()
