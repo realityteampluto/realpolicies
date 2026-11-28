@@ -160,7 +160,13 @@ def main() -> None:
     log = []
     for seed in seeds(a.seeds):
         t0 = time.time()
-        frames, res = run_episode(a.engine, a.policy, task_id, seed, a.kind, profile=a.profile)
+        try:
+            frames, res = run_episode(a.engine, a.policy, task_id, seed, a.kind, profile=a.profile)
+        except Exception as e:  # e.g. the expert returns HTTP 500 on a scene it cannot handle: skip the seed
+            res = {"ok": False, "seed": seed, "error": f"{type(e).__name__}: {e}"[:300]}
+            print(json.dumps(res), flush=True)
+            log.append(res)
+            continue
         goal_images, instruction = res.pop("goal_images"), res.pop("instruction")
         res.update(seed=seed, wall_s=round(time.time() - t0, 1), instruction=instruction)
         task_text = instruction if a.text == "engine" else prompt

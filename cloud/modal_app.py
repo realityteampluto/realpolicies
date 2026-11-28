@@ -439,7 +439,7 @@ def evaluate_ext(name: str = "ext-pi05-v1sft", seeds: str = "0-3", tasks: str = 
 # scripts/gen_sim_demos.py (LeRobot v3, live + goal views, engine instruction). One shard per container.
 # contestants-60b22ac engine with the tray floor collider extended down so dropped washers cannot tunnel through.
 GEN_ENGINE = f"{VOL}/" + os.environ.get("RC_GEN_ENGINE", "contestants-60b22ac-floorfix/engine")
-GEN_POLICY = f"{VOL}/ext/teamblue-16f0bd8"
+GEN_POLICY = f"{VOL}/" + os.environ.get("RC_GEN_POLICY", "ext/teamblue-16f0bd8")
 GEN_GPU = os.environ.get("RC_GEN_GPU", "L4,A10G,T4,L40S").split(",")  # first free type wins (rendering only)
 
 
@@ -448,13 +448,14 @@ GEN_HF_REPO = os.environ.get("RC_GEN_HF_REPO", "fulkast/rc-sim-demos")
 
 @app.function(image=eval_image, gpu=GEN_GPU, volumes={VOL: vol}, secrets=[hf_secret], timeout=3 * 3600,
               max_containers=int(os.environ.get("RC_GEN_MAX", "10")), single_use_containers=True)
-def gen_shard(name: str, kind: str, seeds: str, shard: int, profile: str = "public", packs: str = "") -> dict:
+def gen_shard(name: str, kind: str, seeds: str, shard: int, profile: str = "public", packs: str = "",
+              engine_dir: str = GEN_ENGINE, policy_dir: str = GEN_POLICY) -> dict:
     import shutil
 
     vol.reload()
     logs = Path("/tmp/logs"); logs.mkdir(exist_ok=True)
-    shutil.copytree(GEN_ENGINE, "/tmp/engine")
-    shutil.copytree(GEN_POLICY, "/tmp/policy")
+    shutil.copytree(engine_dir, "/tmp/engine")
+    shutil.copytree(policy_dir, "/tmp/policy")
     Path("/tmp/pw").mkdir(exist_ok=True)
     Path("/tmp/pw/config.json").write_text("{}")
     engine = None
@@ -522,7 +523,7 @@ def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count:
     for k in kinds:
         for i, s0 in enumerate(range(start, start + count, per_shard), start=first_shard):
             s1 = min(start + count, s0 + per_shard) - 1
-            jobs.append((name, k, f"{s0}-{s1}", i, profile, packs))
+            jobs.append((name, k, f"{s0}-{s1}", i, profile, packs, GEN_ENGINE, GEN_POLICY))  # env read locally
     print(f"launching {len(jobs)} shards for {count} seeds x {kinds} ({profile}) on {'/'.join(GEN_GPU)} ...", flush=True)
     kept = tried = 0
     for r in gen_shard.starmap(jobs, return_exceptions=True):
