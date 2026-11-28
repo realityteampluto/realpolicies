@@ -1,0 +1,25 @@
+diff --git a/rc_engine/tasks/fixture.py b/rc_engine/tasks/fixture.py
+index fd0bc0f..81df6e1 100644
+--- a/rc_engine/tasks/fixture.py
++++ b/rc_engine/tasks/fixture.py
+@@ -321,7 +321,7 @@ def collider_layout(fixture_spec: dict = FIXTURE_SPEC) -> dict[str, list]:
+     by0, by1 = spec["block"]["y"]
+     top = spec["block"]["top_z"]
+     boxes: list[tuple[tuple[float, float, float], tuple[float, float, float]]] = [
+-        ((X0, Y0, 0.0), (X1, Y1, floor)),  # base slab / tray floor
++        ((X0, Y0, -FLOOR_COLLIDER_DEPTH_MM), (X1, Y1, floor)),  # base slab / tray floor, extended below the table
+         ((X0, Y0, floor), (X0 + wall, Y1, wall_top)),  # tray front wall
+         ((X0 + wall, Y0, floor), (bx0, Y0 + wall, wall_top)),  # tray side walls
+         ((X0 + wall, Y1 - wall, floor), (bx0, Y1, wall_top)),
+@@ -358,6 +358,11 @@ def collider_layout(fixture_spec: dict = FIXTURE_SPEC) -> dict[str, list]:
+     return {"boxes": boxes, "prisms": prisms}
+ 
+ 
++# The tray floor is a 4 mm slab; a 5 mm washer dropped from ~13 cm moves ~8 mm per 5 ms physics step and
++# could pass through it. The slab collider extends this far under the table top (the mocap fixture does not
++# collide with the table), so a fast part is always pushed back up.
++FLOOR_COLLIDER_DEPTH_MM = 40.0
++
+ FIXTURE_BODY = "fixture"
+ 
+ 
