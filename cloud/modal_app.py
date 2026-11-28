@@ -449,7 +449,7 @@ GEN_HF_REPO = os.environ.get("RC_GEN_HF_REPO", "fulkast/rc-sim-demos")
 @app.function(image=eval_image, gpu=GEN_GPU, volumes={VOL: vol}, secrets=[hf_secret], timeout=3 * 3600,
               max_containers=int(os.environ.get("RC_GEN_MAX", "10")), single_use_containers=True)
 def gen_shard(name: str, kind: str, seeds: str, shard: int, profile: str = "public", packs: str = "",
-              engine_dir: str = GEN_ENGINE, policy_dir: str = GEN_POLICY) -> dict:
+              engine_dir: str = GEN_ENGINE, policy_dir: str = GEN_POLICY, upload: bool = True) -> dict:
     import shutil
 
     vol.reload()
@@ -493,7 +493,7 @@ def gen_shard(name: str, kind: str, seeds: str, shard: int, profile: str = "publ
     vol.commit()
     episodes = [json.loads(l) for l in lines]
     hf_url = ""
-    if (dst / "meta").exists():  # upload the shard (dataset + review videos + queue) to the HF dataset repo
+    if upload and (dst / "meta").exists():  # upload the shard (dataset + review videos + queue) to the HF dataset repo
         # Upload in a subprocess with HF_HOME off the volume: hf_xet keeps its log files open, which makes
         # the next vol.reload() in this container fail with "open files preventing the operation".
         up = subprocess.run(["python", "-c", (
@@ -502,17 +502,16 @@ def gen_shard(name: str, kind: str, seeds: str, shard: int, profile: str = "publ
             "print(api.upload_folder(repo_id=r, repo_type='dataset', folder_path=src, path_in_repo=dst,"
             " commit_message=msg).commit_url)"),
             GEN_HF_REPO, str(dst), f"{name}/{kind}/shard-{shard:04d}", f"{name} {kind} shard {shard} seeds {seeds}"],
-            env={**os.environ, "HF_HOME": "/tmp/hf"}, capture_output=True, text=True)
-        if up.returncode != 0:
-            raise RuntimeError("HF upload failed:\n" + up.stderr[-3000:])
-        hf_url = up.stdout.strip().splitlines()[-1]
+            env={**os.environ, "HF_HOME": "/tmp/hf"}, capture_output=True, text=True, timeout=600)
+        # The shard is already on the volume; an HF failure (e.g. the 128 commits/h limit) must not hold the GPU.
+        hf_url = up.stdout.strip().splitlines()[-1] if up.returncode == 0 else "upload failed: " + up.stderr[-300:]
     return {"kind": kind, "shard": shard, "seeds": seeds, "kept": sum(e["ok"] for e in episodes), "tried": len(episodes),
             "hf": hf_url, "error": "" if res.returncode == 0 else res.stderr[-1500:]}
 
 
 @app.local_entrypoint()
 def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count: int = 40, per_shard: int = 10,
-        first_shard: int = 0, profile: str = "public", packs: str = ""):
+        first_shard: int = 0, profile: str = "public", packs: str = "", upload: bool = True):
     """Generate `count` seeds starting at `start` (skip practice seeds 0-3), `per_shard` seeds per container.
     Shards are numbered from `first_shard`; set it when resuming a run so existing shards are not overwritten.
     `kind` may list several kinds (comma-separated; each gets the same seeds and its own shard folder).
@@ -523,7 +522,7 @@ def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count:
     for k in kinds:
         for i, s0 in enumerate(range(start, start + count, per_shard), start=first_shard):
             s1 = min(start + count, s0 + per_shard) - 1
-            jobs.append((name, k, f"{s0}-{s1}", i, profile, packs, GEN_ENGINE, GEN_POLICY))  # env read locally
+            jobs.append((name, k, f"{s0}-{s1}", i, profile, packs, GEN_ENGINE, GEN_POLICY, upload))  # env read locally
     print(f"launching {len(jobs)} shards for {count} seeds x {kinds} ({profile}) on {'/'.join(GEN_GPU)} ...", flush=True)
     kept = tried = 0
     for r in gen_shard.starmap(jobs, return_exceptions=True):
