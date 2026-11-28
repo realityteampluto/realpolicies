@@ -437,7 +437,8 @@ def evaluate_ext(name: str = "ext-pi05-v1sft", seeds: str = "0-3", tasks: str = 
 # --------------------------------------------------------------------------- sim demo generation
 # Updated engine (protective stop on) + a scripted policy, both read from the volume, recorded by
 # scripts/gen_sim_demos.py (LeRobot v3, live + goal views, engine instruction). One shard per container.
-GEN_ENGINE = f"{VOL}/contestants-60b22ac/engine"
+# contestants-60b22ac engine with the tray floor collider extended down so dropped washers cannot tunnel through.
+GEN_ENGINE = f"{VOL}/" + os.environ.get("RC_GEN_ENGINE", "contestants-60b22ac-floorfix/engine")
 GEN_POLICY = f"{VOL}/ext/teamblue-16f0bd8"
 GEN_GPU = os.environ.get("RC_GEN_GPU", "L4,A10G,T4,L40S").split(",")  # first free type wins (rendering only)
 
@@ -446,7 +447,7 @@ GEN_HF_REPO = os.environ.get("RC_GEN_HF_REPO", "fulkast/rc-sim-demos")
 
 
 @app.function(image=eval_image, gpu=GEN_GPU, volumes={VOL: vol}, secrets=[hf_secret], timeout=3 * 3600,
-              max_containers=int(os.environ.get("RC_GEN_MAX", "10")))
+              max_containers=int(os.environ.get("RC_GEN_MAX", "10")), single_use_containers=True)
 def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
     import shutil
 
@@ -491,22 +492,29 @@ def gen_shard(name: str, kind: str, seeds: str, shard: int) -> dict:
     episodes = [json.loads(l) for l in lines]
     hf_url = ""
     if (dst / "meta").exists():  # upload the shard (dataset + review videos + queue) to the HF dataset repo
-        from huggingface_hub import HfApi
-        api = HfApi()
-        api.create_repo(GEN_HF_REPO, repo_type="dataset", private=True, exist_ok=True)
-        info = api.upload_folder(repo_id=GEN_HF_REPO, repo_type="dataset", folder_path=str(dst),
-                                 path_in_repo=f"{name}/{kind}/shard-{shard:04d}",
-                                 commit_message=f"{name} {kind} shard {shard} seeds {seeds}")
-        hf_url = info.commit_url
+        # Upload in a subprocess with HF_HOME off the volume: hf_xet keeps its log files open, which makes
+        # the next vol.reload() in this container fail with "open files preventing the operation".
+        up = subprocess.run(["python", "-c", (
+            "import sys; from huggingface_hub import HfApi; api = HfApi(); r, src, dst, msg = sys.argv[1:]\n"
+            "api.create_repo(r, repo_type='dataset', private=True, exist_ok=True)\n"
+            "print(api.upload_folder(repo_id=r, repo_type='dataset', folder_path=src, path_in_repo=dst,"
+            " commit_message=msg).commit_url)"),
+            GEN_HF_REPO, str(dst), f"{name}/{kind}/shard-{shard:04d}", f"{name} {kind} shard {shard} seeds {seeds}"],
+            env={**os.environ, "HF_HOME": "/tmp/hf"}, capture_output=True, text=True)
+        if up.returncode != 0:
+            raise RuntimeError("HF upload failed:\n" + up.stderr[-3000:])
+        hf_url = up.stdout.strip().splitlines()[-1]
     return {"shard": shard, "seeds": seeds, "kept": sum(e["ok"] for e in episodes), "tried": len(episodes),
             "hf": hf_url, "error": "" if res.returncode == 0 else res.stderr[-1500:]}
 
 
 @app.local_entrypoint()
-def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count: int = 40, per_shard: int = 10):
-    """Generate `count` seeds starting at `start` (skip practice seeds 0-3), `per_shard` seeds per container."""
+def gen(name: str = "simdemos-v1", kind: str = "tray", start: int = 1000, count: int = 40, per_shard: int = 10,
+        first_shard: int = 0):
+    """Generate `count` seeds starting at `start` (skip practice seeds 0-3), `per_shard` seeds per container.
+    Shards are numbered from `first_shard`; set it when resuming a run so existing shards are not overwritten."""
     jobs = []
-    for i, s0 in enumerate(range(start, start + count, per_shard)):
+    for i, s0 in enumerate(range(start, start + count, per_shard), start=first_shard):
         s1 = min(start + count, s0 + per_shard) - 1
         jobs.append((name, kind, f"{s0}-{s1}", i))
     print(f"launching {len(jobs)} shards for {count} {kind} seeds on {'/'.join(GEN_GPU)} ...", flush=True)
