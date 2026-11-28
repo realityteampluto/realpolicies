@@ -10,3 +10,6 @@ weights/
 *.pt
 *.safetensors
 *.ckpt
+local_evals/
+.venv/
+.DS_Store
